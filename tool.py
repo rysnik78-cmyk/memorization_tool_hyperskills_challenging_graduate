@@ -32,26 +32,73 @@ session = Session()
 #     session.commit()
 
 def game_loop(flashcards):
+    practice_menu = {'1': 'press "y" to see the answer:', '2': 'press "n" to skip:',
+                     '3': 'press "u" to update:'}
+    update_menu = {'1': 'press "d" to delete the flashcard:', '2': 'press "e" to edit the flashcard:'}
     for flashi in flashcards:
+        game_loop_status = 'game'
+        game_command = None
+
         while True:
-            print(f'Question: {flashi.question}')
-            print('Please press "y" to see the answer or press "n" to skip:')
-            answer_y_n = input()
-            if answer_y_n == 'y':
-                print(f'Answer: {flashi.answer}')
-                break
-            elif answer_y_n == 'n':
-                break
-            else:
-                # print('Invalid input. Please press "y" or "n".')
-                print(f'{answer_y_n} is not an option')
-                continue
+            if game_loop_status == 'game':
+                print(f'Question: {flashi.question}')
+                menu = practice_menu
+            elif game_loop_status == 'update':
+                menu = update_menu
+            for option in menu:
+                print(menu[option])
+            game_command = input()
+            match game_command, game_loop_status:
+                case 'y', 'game':
+                    print(f'Answer: {flashi.answer}')
+                    break
+                case 'n', 'game':
+                    break
+                case 'u', 'game':
+                    game_loop_status = 'update'
+                    continue
+                case 'd', 'update':
+                    session.delete(flashi)
+                    session.commit()
+                    break
+                case 'e', 'update':
+                    updated_value = read_question_answer(flashi.question, flashi.answer, updating=True)
+                    flashi.question = updated_value.question
+                    flashi.answer = updated_value.answer
+                    session.commit()
+                    break
+                case _:
+                    # print('Invalid input. Please press "y" or "n".')
+                    print(f'{game_command} is not an option')
+                    continue
+
+def read_question_answer(question=None, answer=None, updating = False):
+    if not updating:
+        question_label = 'Question:'
+        answer_label = 'Answer:'
+    else:
+        question_label = f'current question: {question}\nplease write a new question:'
+        answer_label = f'current answer: {answer}\nplease write a new answer:'
+    while True:
+        print(question_label)
+        question = input()
+        if question.strip() == '':
+            # print('Question cannot be empty')
+            continue
+        else:
+            break
+    while True:
+        print(answer_label)
+        answer = input()
+        if answer.strip() == '':
+            # print('Answer cannot be empty')
+            continue
+        else:
+            break
+    return Flashcard(question=question, answer=answer)
+
 
 game_status = 'main_menu'
-# if os.path.exists('flashcard.db'):
-#     flashcards_data_base_present = True
-# else:
-#     flashcards_data_base_present = False
 main_menu_dict = {'1': 'Add flashcards', '2': 'Practice flashcards', '3': 'Exit'}
 add_flashcard_menu = {'1': 'Add a new flashcard', '2': 'Exit'}
 while True:
@@ -81,32 +128,7 @@ while True:
             engine.dispose()
             break
         case 'add_flashcard_menu', '1':
-            while True:
-                print('Question:')
-                question = input()
-                if question.strip() == '':
-                    # print('Question cannot be empty')
-                    continue
-                else:
-                    break
-            while True:
-                print(f'Answer:')
-                answer = input()
-                if answer.strip() == '':
-                    # print('Answer cannot be empty')
-                    continue
-                else:
-                    break
-            # session = Session()
-            # if os.path.exists('flashcard.db'):
-            #     flashcards_in_base = session.query(Flashcard).all()
-            #     if flashcards_in_base:
-            #         flashcards_count = len(flashcards_in_base)
-            #     else:
-            #         flashcards_count = 0
-            # else:
-            #     flashcards_count = 0
-            new_data = Flashcard(question=question, answer=answer)
+            new_data = read_question_answer(updating=False)
             session.add(new_data)
             session.commit()
             continue
@@ -116,5 +138,3 @@ while True:
         case _:
             print(f'{command} is not an option')
             continue
-
-
